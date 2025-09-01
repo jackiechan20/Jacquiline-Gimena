@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mad Fish</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a237e, #0d47a1);
+            height: 100vh;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            max-width: 800px;
+            max-height: 600px;
+            margin: 0 auto;
+            background-color: rgba(0, 0, 0, 0.3);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+        
+        canvas {
+            display: block;
+            background: linear-gradient(to bottom, #1a2a6c, #0a1a33);
+            width: 100%;
+            height: 100%;
+        }
+        
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        #score-display, #size-display {
+            position: absolute;
+            color: white;
+            text-shadow: 0 0 5px rgba(0, 0, 0, 0.8);
+            font-size: 1.5rem;
+            padding: 10px;
+        }
+        
+        #score-display {
+            top: 10px;
+            left: 10px;
+        }
+        
+        #size-display {
+            top: 50px;
+            left: 10px;
+        }
+        
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            z-index: 20;
+            pointer-events: all;
+        }
+        
+        #game-over-screen {
+            display: none;
+        }
+        
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: #4fc3f7;
+            text-shadow: 0 0 10px rgba(79, 195, 247, 0.7);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+            text-align: center;
+            max-width: 80%;
+        }
+        
+        .btn {
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            background: linear-gradient(135deg, #4fc3f7, #2979ff);
+            border: none;
+            border-radius: 50px;
+            color: white;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.3s;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            outline: none;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+        }
+        
+        .btn:active {
+            transform: translateY(1px);
+        }
+        
+        .bubble {
+            position: absolute;
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            animation: float-up 5s infinite ease-in;
+        }
+        
+        @keyframes float-up {
+            0% { transform: translateY(0) scale(0.5); opacity: 0; }
+            10% { opacity: 0.6; }
+            100% { transform: translateY(-200px) scale(1); opacity: 0; }
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            z-index: 15;
+            pointer-events: all;
+        }
+        
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s;
+        }
+        
+        .control-btn:active {
+            transform: scale(0.95);
+            background-color: rgba(255, 255, 255, 0.3);
+        }
+        
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .subtitle {
+                font-size: 1rem;
+            }
+            
+            .btn {
+                padding: 12px 30px;
+                font-size: 1.1rem;
+            }
+            
+            .control-btn {
+                width: 50px;
+                height: 50px;
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        
+        <div id="ui-overlay">
+            <div id="score-display">Score: 0</div>
+            <div id="size-display">Size: 1</div>
+        </div>
+        
+        <div id="start-screen">
+            <h1>Mad Fish</h1>
+            <p class="subtitle">Eat smaller fish to grow larger. Avoid predators. Swipe or use controls to move.</p>
+            <button class="btn" id="start-btn">Start Game</button>
+        </div>
+        
+        <div id="game-over-screen">
+            <h1>Game Over</h1>
+            <p class="subtitle" id="final-score">Score: 0</p>
+            <button class="btn" id="restart-btn">Play Again</button>
+        </div>
+        
+        <div id="controls">
+            <div class="control-btn" id="left-btn">←</div>
+            <div class="control-btn" id="right-btn">→</div>
+            <div class="control-btn" id="up-btn">↑</div>
+            <div class="control-btn" id="down-btn">↓</div>
+        </div>
+    </div>
+
+    <script>
+        // Game elements
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const scoreDisplay = document.getElementById('score-display');
+        const sizeDisplay = document.getElementById('size-display');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const leftBtn = document.getElementById('left-btn');
+        const rightBtn = document.getElementById('right-btn');
+        const upBtn = document.getElementById('up-btn');
+        const downBtn = document.getElementById('down-btn');
+        
+        // Game variables
+        let gameRunning = false;
+        let score = 0;
+        let playerSize = 1;
+        let player = {};
+        let food = [];
+        let predators = [];
+        let bubbles = [];
+        let animationId;
+        let keys = {};
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let targetX = 0;
+        let targetY = 0;
+        
+        // Initialize canvas size
+        function initCanvas() {
+            const container = document.getElementById('game-container');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            
+            // Set target to center initially
+            targetX = canvas.width / 2;
+            targetY = canvas.height / 2;
+        }
+        
+        window.addEventListener('resize', initCanvas);
+        
+        // Player class
+        class Player {
+            constructor() {
+                this.x = canvas.width / 2;
+                this.y = canvas.height / 2;
+                this.size = 30;
+                this.speed = 3;
+                this.color = '#FFEB3B';
+                this.direction = 0; // radians
+                this.tailWag = 0;
+                this.growthProgress = 0;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.direction);
+                
+                // Draw body (oval)
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.size, this.size * 0.6, 0, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = '#FFC107';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // Draw eye
+                ctx.beginPath();
+                ctx.arc(this.size * 0.6, 0, this.size * 0.15, 0, Math.PI * 2);
+                ctx.fillStyle = 'white';
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.arc(this.size * 0.6, 0, this.size * 0.07, 0, Math.PI * 2);
+                ctx.fillStyle = 'black';
+                ctx.fill();
+                
+                // Draw mouth (darker area)
+                ctx.beginPath();
+                ctx.arc(this.size * 0.8, 0, this.size * 0.2, 0, Math.PI);
+                ctx.fillStyle = '#F57F17';
+                ctx.fill();
+                
+                // Draw fins
+                ctx.beginPath();
+                ctx.moveTo(this.size * 0.2, this.size * 0.5);
+                ctx.lineTo(0, 0);
+                ctx.lineTo(this.size * 0.2, -this.size * 0.5);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                
+                // Draw tail (waggling)
+                this.tailWag += 0.1;
+                const tailOffset = Math.sin(this.tailWag) * 5;
+                
+                ctx.beginPath();
+                ctx.moveTo(-this.size, 0);
+                ctx.quadraticCurveTo(-this.size * 1.5, tailOffset, -this.size * 0.8, 0);
+                ctx.quadraticCurveTo(-this.size * 1.5, -tailOffset, -this.size, 0);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                
+                ctx.restore();
+            }
+            
+            update() {
+                // Calculate direction to target
+                const dx = targetX - this.x;
+                const dy = targetY - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                // Only update direction if we're moving
+                if (distance > 5) {
+                    // Update position
+                    this.x += (dx / distance) * this.speed;
+                    this.y += (dy / distance) * this.speed;
+                    
+                    // Update direction
+                    this.direction = Math.atan2(dy, dx);
+                    
+                    // Keep within bounds
+                    this.x = Math.max(this.size, Math.min(canvas.width - this.size, this.x));
+                    this.y = Math.max(this.size, Math.min(canvas.height - this.size, this.y));
+                }
+                
+                // If we're growing, animate the size change
+                if (this.growthProgress > 0) {
+                    this.size += 0.05;
+                    this.growthProgress -= 0.05;
+                }
+            }
+            
+            grow(amount) {
+                this.growthProgress += amount;
+                playerSize++;
+                sizeDisplay.textContent = `Size: ${playerSize}`;
+            }
+            
+            getBoundingCircle() {
+                return {
+                    x: this.x,
+                    y: this.y,
+                    radius: this.size * 0.8 // Slightly smaller than visual for better gameplay
+                };
+            }
+        }
+        
+        // Food class
+        class Food {
+            constructor() {
+                this.size = Math.random() * 10 + 10;
+                this.color = `hsl(${Math.random() * 120 + 160}, 70%, 60%)`;
+                
+                // Position outside view initially
+                const side = Math.floor(Math.random() * 4); // 0: top, 1: right, 2: bottom, 3: left
+                
+                switch (side) {
+                    case 0: // top
+                        this.x = Math.random() * canvas.width;
+                        this.y = -this.size;
+                        break;
+                    case 1: // right
+                        this.x = canvas.width + this.size;
+                        this.y = Math.random() * canvas.height;
+                        break;
+                    case 2: // bottom
+                        this.x = Math.random() * canvas.width;
+                        this.y = canvas.height + this.size;
+                        break;
+                    case 3: // left
+                        this.x = -this.size;
+                        this.y = Math.random() * canvas.height;
+                        break;
+                }
+                
+                // Random angle towards center
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                this.angle = Math.atan2(centerY - this.y, centerX - this.x) + (Math.random() * 0.4 - 0.2);
+                this.speed = Math.random() * 1.5 + 0.5;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                // Draw body
+                ctx.beginPath();
+                ctx.arc(0, 0, this.size/2, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                
+                // Draw eye
+                ctx.beginPath();
+                ctx.arc(this.size/3, -this.size/5, this.size/6, 0, Math.PI * 2);
+                ctx.fillStyle = 'white';
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.arc(this.size/3, -this.size/5, this.size/12, 0, Math.PI * 2);
+                ctx.fillStyle = 'black';
+                ctx.fill();
+                
+                // Draw tail
+                ctx.beginPath();
+                ctx.moveTo(-this.size/2, 0);
+                ctx.lineTo(-this.size, this.size/3);
+                ctx.lineTo(-this.size, -this.size/3);
+                ctx.closePath();
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                
+                ctx.restore();
+            }
+            
+            update() {
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+                
+                // Check if out of bounds
+                if (this.x < -this.size * 2 || this.x > canvas.width + this.size * 2 ||
+                    this.y < -this.size * 2 || this.y > canvas.height + this.size * 2) {
+                    return false; // Mark for removal
+                }
+                
+                return true;
+            }
+            
+            getBoundingCircle() {
+                return {
+                    x: this.x,
+                    y: this.y,
+                    radius: this.size * 0.7
+                };
+            }
+        }
+        
+        // Predator class (similar to Food but bigger and chases player)
+        class Predator {
+            constructor() {
+                this.size = player.size * (1.5 + Math.random() * 0.5);
+                this.color = `hsl(${Math.random() * 60 - 30}, 90%, 40%)`;
+                this.x = canvas.width + this.size;
+                this.y = Math.random() * canvas.height;
+                this.speed = 1.5;
+                this.directionChangeTimer = 0;
+                this.direction = Math.PI;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.direction);
+                
+                // Draw main body
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.size * 0.8, this.size * 0.5, 0, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                
+                // Draw stripes
+                ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+                ctx.lineWidth = 3;
+                for (let i = -this.size + 10; i < this.size - 10; i += 10) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, -this.size * 0.5);
+                    ctx.lineTo(i, this.size * 0.5);
+                    ctx.stroke();
+                }
+                
+                // Draw eye (angry looking)
+                ctx.beginPath();
+                ctx.arc(this.size * 0.5, 0, this.size * 0.1, 0, Math.PI * 2);
+                ctx.fillStyle = 'white';
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.arc(this.size * 0.5, 0, this.size * 0.05, 0, Math.PI * 2);
+                ctx.fillStyle = 'red';
+                ctx.fill();
+                
+                // Draw sharp teeth
+                ctx.beginPath();
+                ctx.moveTo(this.size * 0.8, -this.size * 0.2);
+                ctx.lineTo(this.size * 0.7, 0);
+                ctx.lineTo(this.size * 0.8, this.size * 0.2);
+                ctx.fillStyle = 'white';
+                ctx.fill();
+                
+                // Draw tail
+                ctx.beginPath();
+                ctx.moveTo(-this.size * 0.8, 0);
+                ctx.quadraticCurveTo(-this.size * 1.5, -this.size, -this.size * 1.2, 0);
+                ctx.quadraticCurveTo(-this.size * 1.5, this.size, -this.size * 0.8, 0);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                
+                ctx.restore();
+            }
+            
+            update(playerX, playerY) {
+                this.directionChangeTimer--;
+                
+                // Occasionally change direction
+                if (this.directionChangeTimer <= 0 || 
+                    this.x < this.size || this.x > canvas.width - this.size ||
+                    this.y < this.size || this.y > canvas.height - this.size) {
+                    
+                    // Chance to chase player or go random
+                    if (Math.random() < 0.7 && gameRunning) {
+                        const dx = playerX - this.x;
+                        const dy = playerY - this.y;
+                        this.direction = Math.atan2(dy, dx);
+                    } else {
+                        this.direction = Math.random() * Math.PI * 2;
+                    }
+                    
+                    this.directionChangeTimer = Math.random() * 30 + 30;
+                }
+                
+                this.x += Math.cos(this.direction) * this.speed;
+                this.y += Math.sin(this.direction) * this.speed;
+                
+                // Keep within bounds
+                this.x = Math.max(this.size, Math.min(canvas.width - this.size, this.x));
+                this.y = Math.max(this.size, Math.min(canvas.height - this.size, this.y));
+                
+                return true;
+            }
+            
+            getBoundingCircle() {
+                return {
+                    x: this.x,
+                    y: this.y,
+                    radius: this.size * 0.7
+                };
+            }
+        }
+        
+        // Bubble class for background
+        class Bubble {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height + Math.random() * 200;
+                this.size = Math.random() * 15 + 5;
+                this.speed = Math.random() * 2 + 1;
+            }
+            
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, this.y / canvas.height * 0.3)})`;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                
+                // Bubble highlight
+                ctx.beginPath();
+                ctx.arc(this.x - this.size/3, this.y - this.size/3, this.size/4, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.fill();
+            }
+            
+            update() {
+                this.y -= this.speed;
+                this.x += Math.sin(this.y * 0.01) * 0.5; // Gentle side-to-side movement
+                
+                if (this.y < -this.size * 2) {
+                    this.y = canvas.height + Math.random() * 100;
+                    this.x = Math.random() * canvas.width;
+                }
+                
+                return true;
+            }
+        }
+        
+        // Collision detection (circle-circle)
+        function circlesCollide(circle1, circle2) {
+            const dx = circle1.x - circle2.x;
+            const dy = circle1.y - circle2.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            return distance < circle1.radius + circle2.radius;
+        }
+        
+        // Create random bubbles
+        function createBubbles() {
+            for (let i = 0; i < 20; i++) {
+                bubbles.push(new Bubble());
+            }
+        }
+        
+        // Main game loop
+        function gameLoop() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw bubbles (background)
+            bubbles.forEach(bubble => bubble.draw());
+            
+            if (gameRunning) {
+                // Update and draw player
+                player.update();
+                player.draw();
+                
+                // Spawn food
+                if (Math.random() < 0.05) {
+                    food.push(new Food());
+                }
+                
+                // Spawn predators when player is big enough
+                if (playerSize > 3 && Math.random() < 0.01) {
+                    predators.push(new Predator());
+                }
+                
+                // Update and draw food
+                for (let i = food.length - 1; i >= 0; i--) {
+                    if (!food[i].update()) {
+                        food.splice(i, 1);
+                    } else {
+                        food[i].draw();
+                        
+                        // Check collision with player
+                        if (circlesCollide(player.getBoundingCircle(), food[i].getBoundingCircle())) {
+                            if (food[i].size < player.size * 0.7) {
+                                // Eat the food
+                                score += Math.floor(food[i].size);
+                                scoreDisplay.textContent = `Score: ${score}`;
+                                player.grow(food[i].size * 0.05);
+                                food.splice(i, 1);
+                            }
+                        }
+                    }
+                }
+                
+                // Update and draw predators
+                for (let i = predators.length - 1; i >= 0; i--) {
+                    predators[i].update(player.x, player.y);
+                    predators[i].draw();
+                    
+                    // Check collision with player
+                    if (circlesCollide(player.getBoundingCircle(), predators[i].getBoundingCircle())) {
+                        if (player.size * 0.8 < predators[i].size) {
+                            // Game over - eaten by predator
+                            gameOver();
+                        } else if (player.size * 1.2 > predators[i].size) {
+                            // Eat the predator (rare achievement)
+                            score += Math.floor(predators[i].size * 2);
+                            scoreDisplay.textContent = `Score: ${score}`;
+                            player.grow(predators[i].size * 0.03);
+                            predators.splice(i, 1);
+                        }
+                    }
+                }
+                
+                // Update bubbles
+                for (let i = bubbles.length - 1; i >= 0; i--) {
+                    bubbles[i].update();
+                }
+            }
+            
+            animationId = requestAnimationFrame(gameLoop);
+        }
+        
+        // Start game
+        function startGame() {
+            // Reset game state
+            score = 0;
+            playerSize = 1;
+            food = [];
+            predators = [];
+            bubbles = [];
+            
+            // Create player
+            player = new Player();
+            
+            // Create bubbles
+            createBubbles();
+            
+            // Update UI
+            scoreDisplay.textContent = `Score: ${score}`;
+            sizeDisplay.textContent = `Size: ${playerSize}`;
+            
+            // Hide start screen
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            gameRunning = true;
+        }
+        
+        // Game over
+        function gameOver() {
+            gameRunning = false;
+            finalScoreDisplay.textContent = `Score: ${score}`;
+            gameOverScreen.style.display = 'flex';
+        }
+        
+        // Initialize game
+        function initGame() {
+            initCanvas();
+            
+            // Event listeners
+            startBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', startGame);
+            
+            // Keyboard controls
+            window.addEventListener('keydown', (e) => {
+                keys[e.key] = true;
+            });
+            
+            window.addEventListener('keyup', (e) => {
+                keys[e.key] = false;
+            });
+            
+            // Touch/mouse controls
+            canvas.addEventListener('mousedown', handlePointerStart);
+            canvas.addEventListener('mousemove', handlePointerMove);
+            canvas.addEventListener('mouseup', handlePointerEnd);
+            
+            canvas.addEventListener('touchstart', handlePointerStart, { passive: false });
+            canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+            canvas.addEventListener('touchend', handlePointerEnd, { passive: false });
+            
+            // Button controls
+            leftBtn.addEventListener('mousedown', () => { targetX = player.x - 50; targetY = player.y; });
+            rightBtn.addEventListener('mousedown', () => { targetX = player.x + 50; targetY = player.y; });
+            upBtn.addEventListener('mousedown', () => { targetX = player.x; targetY = player.y - 50; });
+            downBtn.addEventListener('mousedown', () => { targetX = player.x; targetY = player.y + 50; });
+            
+            leftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); targetX = player.x - 50; targetY = player.y; });
+            rightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); targetX = player.x + 50; targetY = player.y; });
+            upBtn.addEventListener('touchstart', (e) => { e.preventDefault(); targetX = player.x; targetY = player.y - 50; });
+            downBtn.addEventListener('touchstart', (e) => { e.preventDefault(); targetX = player.x; targetY = player.y + 50; });
+            
+            // Button release
+            const buttons = [leftBtn, rightBtn, upBtn, downBtn];
+            buttons.forEach(btn => {
+                btn.addEventListener('mouseup', () => { 
+                    targetX = player.x; 
+                    targetY = player.y; 
+                    btn.style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
+                });
+                btn.addEventListener('mouseleave', () => { 
+                    targetX = player.x; 
+                    targetY = player.y; 
+                    btn.style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
+                });
+                btn.addEventListener('touchend', () => { 
+                    targetX = player.x; 
+                    targetY = player.y; 
+                    btn.style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
+                });
+            });
+            
+            // Start game loop
+            gameLoop();
+        }
+        
+        // Handle touch/mouse input
+        function handlePointerStart(e) {
+            const x = e.clientX || e.touches[0].clientX;
+            const y = e.clientY || e.touches[0].clientY;
+            
+            const rect = canvas.getBoundingClientRect();
+            targetX = x - rect.left;
+            targetY = y - rect.top;
+            
+            if (e.cancelable) e.preventDefault();
+        }
+        
+        function handlePointerMove(e) {
+            if (!gameRunning) return;
+            
+            const x = e.clientX || (e.touches[0] && e.touches[0].clientX);
+            const y = e.clientY || (e.touches[0] && e.touches[0].clientY);
+            
+            if (x !== undefined && y !== undefined) {
+                const rect = canvas.getBoundingClientRect();
+                targetX = x - rect.left;
+                targetY = y - rect.top;
+            }
+            
+            if (e.cancelable) e.preventDefault();
+        }
+        
+        function handlePointerEnd(e) {
+            targetX = player.x;
+            targetY = player.y;
+            if (e.cancelable) e.preventDefault();
+        }
+        
+        // Initialize when loaded
+        window.addEventListener('load', initGame);
+    </script>
+</body>
+</html>
+
